@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Register User{% endblock %}
+{% block page_title %}REGISTER NEW USER{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+  <!-- Method 1: Capture from entry camera -->
+  <div class="card">
+    <div class="card-title">METHOD 1 — LIVE CAMERA CAPTURE</div>
+    <div style="margin-bottom:16px;color:var(--text-dim);font-size:14px;line-height:1.6;">
+      Position the person in front of the <strong style="color:var(--accent)">entry camera</strong>. The system will capture
+      8 frames automatically for multi-angle training.
+    </div>
+
+    <!-- Live preview -->
+    <div style="margin-bottom:16px;border:1px solid var(--border);background:#000;position:relative;">
+      <img src="{{ url_for('stream_entry') }}" style="width:100%;display:block;" id="reg-preview">
+      <div style="position:absolute;top:8px;left:8px;font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--accent);background:rgba(0,0,0,0.8);padding:3px 8px;">
+        ENTRY CAM PREVIEW
+      </div>
+    </div>
+
+    <form method="POST" id="capture-form">
+      <div class="form-group">
+        <label class="form-label">PERSON'S NAME</label>
+        <input type="text" name="name" class="form-input"
+               placeholder="Enter full name..."
+               id="capture-name" required
+               pattern="[A-Za-z0-9 _\-]+"
+               title="Letters, numbers, spaces, hyphens only">
+      </div>
+
+      <div id="capture-status" style="display:none;padding:12px;margin-bottom:14px;font-family:'Share Tech Mono',monospace;font-size:11px;border:1px solid var(--border);">
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width:100%;" id="capture-btn">
+        ◉ CAPTURE &amp; REGISTER
+      </button>
+    </form>
+
+    <div style="margin-top:14px;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);">
+      PROCESS: 8 frames captured over 2.4 seconds for pose variation
+    </div>
+  </div>
+
+  <!-- Method 2: Upload images -->
+  <div class="card">
+    <div class="card-title">METHOD 2 — UPLOAD IMAGES</div>
+    <div style="margin-bottom:16px;color:var(--text-dim);font-size:14px;line-height:1.6;">
+      Upload existing photos of the person. Provide multiple angles for better accuracy.
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">PERSON'S NAME</label>
+      <input type="text" class="form-input" id="upload-name"
+             placeholder="Enter full name..."
+             pattern="[A-Za-z0-9 _\-]+"
+             title="Letters, numbers, spaces, hyphens only">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">SELECT IMAGES (JPG / PNG)</label>
+      <input type="file" id="upload-files" accept="image/*" multiple
+             style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:10px;font-family:'Rajdhani',sans-serif;">
+    </div>
+
+    <div id="upload-status" style="display:none;padding:12px;margin-bottom:14px;font-family:'Share Tech Mono',monospace;font-size:11px;border:1px solid var(--border);">
+    </div>
+
+    <button class="btn btn-primary" style="width:100%;" onclick="uploadRegister()">
+      ↑ UPLOAD &amp; REGISTER
+    </button>
+
+    <!-- Tips -->
+    <div style="margin-top:20px;padding:14px;background:rgba(0,200,255,0.04);border:1px solid rgba(0,200,255,0.15);">
+      <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--accent);letter-spacing:2px;margin-bottom:10px;">
+        REGISTRATION TIPS
+      </div>
+      <ul style="color:var(--text-dim);font-size:13px;line-height:2;padding-left:20px;">
+        <li>Use 5–10 images for best accuracy</li>
+        <li>Include front, left, right, tilt angles</li>
+        <li>Ensure good lighting conditions</li>
+        <li>Avoid heavy shadows or obstructions</li>
+        <li>Name must be unique per person</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Show flash for capture form AJAX
+document.getElementById('capture-form').addEventListener('submit', function(e) {
+  const btn = document.getElementById('capture-btn');
+  const status = document.getElementById('capture-status');
+  btn.textContent = '⟳ CAPTURING FRAMES...';
+  btn.disabled = true;
+  status.style.display = 'block';
+  status.style.color = 'var(--accent)';
+  status.style.borderColor = 'var(--accent)';
+  status.textContent = 'Capturing 8 frames from entry camera... Please hold position.';
+});
+
+async function uploadRegister() {
+  const name = document.getElementById('upload-name').value.trim();
+  const files = document.getElementById('upload-files').files;
+  const status = document.getElementById('upload-status');
+
+  if (!name) {
+    showStatus(status, 'error', 'Please enter a name.');
+    return;
+  }
+  if (!files.length) {
+    showStatus(status, 'error', 'Please select at least one image.');
+    return;
+  }
+
+  showStatus(status, 'info', `Uploading ${files.length} images...`);
+
+  const fd = new FormData();
+  fd.append('name', name);
+  for (const f of files) fd.append('images', f);
+
+  try {
+    const resp = await fetch('/register_from_upload', { method: 'POST', body: fd });
+    const data = await resp.json();
+    if (data.success) {
+      showStatus(status, 'success', '✓ ' + data.message);
+    } else {
+      showStatus(status, 'error', '✗ ' + data.message);
+    }
+  } catch (err) {
+    showStatus(status, 'error', 'Upload failed: ' + err.message);
+  }
+}
+
+function showStatus(el, type, msg) {
+  el.style.display = 'block';
+  const colors = {
+    success: { color: 'var(--accent2)', border: 'rgba(0,255,136,0.3)' },
+    error: { color: 'var(--danger)', border: 'rgba(255,34,68,0.3)' },
+    info: { color: 'var(--accent)', border: 'rgba(0,200,255,0.3)' }
+  };
+  const c = colors[type] || colors.info;
+  el.style.color = c.color;
+  el.style.borderColor = c.border;
+  el.textContent = msg;
+}
+</script>
+{% endblock %}

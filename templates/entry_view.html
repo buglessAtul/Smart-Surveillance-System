@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Entry Camera{% endblock %}
+{% block page_title %}ENTRY CAMERA — CAM-01{% endblock %}
+
+{% block content %}
+<div class="grid-sidebar">
+  <div>
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div style="position:relative;background:#000;">
+        <div style="position:absolute;top:10px;left:10px;z-index:5;font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--accent);letter-spacing:2px;background:rgba(0,0,0,0.7);padding:4px 10px;">
+          ▶ ENTRY CAM-01 // INBOUND
+        </div>
+        <img src="{{ url_for('stream_entry') }}" style="width:100%;display:block;" alt="Entry Camera">
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">ENTRY DETECTIONS</div>
+      <div id="entry-detections">
+        <div style="color:var(--text-dim);font-family:'Share Tech Mono',monospace;font-size:11px;text-align:center;padding:20px 0;">
+          Scanning...
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">RECENT ENTRIES</div>
+      <div id="entry-log-list">
+        <div style="color:var(--text-dim);font-size:12px;padding:10px 0;">Loading...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">CAMERA INFO</div>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;">
+          <span style="color:var(--text-dim);">Source</span>
+          <span style="font-family:'Share Tech Mono',monospace;font-size:11px;">WEBCAM / CAM-0</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <span style="color:var(--text-dim);">Resolution</span>
+          <span style="font-family:'Share Tech Mono',monospace;font-size:11px;">640×480</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <span style="color:var(--text-dim);">Status</span>
+          <span class="badge badge-in" id="entry-status-badge">ONLINE</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function refreshData() {
+  fetch('/api/dashboard_data')
+    .then(r => r.json())
+    .then(d => {
+      // Detections
+      const dets = d.entry_detections || [];
+      const dd = document.getElementById('entry-detections');
+      if (dets.length) {
+        dd.innerHTML = dets.map(x => `
+          <div class="event-item">
+            <div class="event-dot ${x.state==='IN'?'in':'out'}"></div>
+            <div class="event-name">${x.name.replace(/_/g,' ')}</div>
+            <span class="badge ${x.state==='IN'?'badge-in':'badge-out'}">${x.state}</span>
+          </div>`).join('');
+      } else {
+        dd.innerHTML = '<div style="color:var(--text-dim);font-family:\'Share Tech Mono\',monospace;font-size:11px;text-align:center;padding:20px 0;">No faces detected</div>';
+      }
+
+      // Status
+      document.getElementById('entry-status-badge').textContent = d.entry_cam_online ? 'ONLINE' : 'OFFLINE';
+      document.getElementById('entry-status-badge').className = 'badge ' + (d.entry_cam_online ? 'badge-in' : 'badge-unknown');
+    }).catch(() => {});
+
+  // Entry logs
+  fetch('/api/entry_logs')
+    .then(r => r.json())
+    .then(logs => {
+      const ll = document.getElementById('entry-log-list');
+      const recent = logs.slice(0, 8);
+      if (recent.length) {
+        ll.innerHTML = recent.map(l => `
+          <div class="event-item">
+            <div class="event-dot in"></div>
+            <div class="event-name">${(l.Name||'').replace(/_/g,' ')}</div>
+            <div class="event-time">${(l.Timestamp||'').slice(11,19)}</div>
+          </div>`).join('');
+      } else {
+        ll.innerHTML = '<div style="color:var(--text-dim);font-size:12px;padding:10px 0;">No entries yet</div>';
+      }
+    }).catch(() => {});
+}
+
+setInterval(refreshData, 2000);
+refreshData();
+</script>
+{% endblock %}

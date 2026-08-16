@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Live Feed{% endblock %}
+{% block page_title %}LIVE SURVEILLANCE FEED{% endblock %}
+
+{% block head %}
+<style>
+.cam-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.cam-panel {
+  background: #000;
+  border: 1px solid var(--border);
+  position: relative;
+  overflow: hidden;
+}
+.cam-panel img {
+  width: 100%;
+  display: block;
+}
+.cam-panel-label {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  padding: 8px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent);
+  z-index: 5;
+}
+.cam-panel-name {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--accent);
+}
+.cam-panel-rec {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: #ff3344;
+}
+.rec-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #ff3344;
+  animation: pulse 1.5s infinite;
+}
+.cam-panel-bottom {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  padding: 8px 14px;
+  background: linear-gradient(to top, rgba(0,0,0,0.8), transparent);
+  z-index: 5;
+}
+.detection-names {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: var(--accent2);
+  letter-spacing: 1px;
+}
+@media (max-width: 900px) {
+  .cam-grid { grid-template-columns: 1fr; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cam-grid" style="margin-bottom:20px;">
+  <!-- Entry Camera -->
+  <div class="cam-panel">
+    <div class="cam-panel-label">
+      <div class="cam-panel-name">⬡ ENTRY CAMERA — CAM-01</div>
+      <div class="cam-panel-rec"><span class="rec-dot"></span>LIVE</div>
+    </div>
+    <img src="{{ url_for('stream_entry') }}" alt="Entry Camera Feed">
+    <div class="cam-panel-bottom">
+      <div class="detection-names" id="entry-dets">Scanning...</div>
+    </div>
+  </div>
+
+  <!-- Exit Camera -->
+  <div class="cam-panel">
+    <div class="cam-panel-label">
+      <div class="cam-panel-name">⬡ EXIT CAMERA — CAM-02</div>
+      <div class="cam-panel-rec"><span class="rec-dot"></span>LIVE</div>
+    </div>
+    <img src="{{ url_for('stream_exit') }}" alt="Exit Camera Feed">
+    <div class="cam-panel-bottom">
+      <div class="detection-names" id="exit-dets">Scanning...</div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent events below -->
+<div class="card">
+  <div class="card-title">⚡ LIVE EVENT FEED</div>
+  <div id="live-events" style="min-height:80px;">
+    <div style="color:var(--text-dim);font-family:'Share Tech Mono',monospace;font-size:11px;padding:20px 0;text-align:center;">
+      Waiting for events...
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+setInterval(() => {
+  fetch('/api/dashboard_data')
+    .then(r => r.json())
+    .then(d => {
+      // Entry detections
+      const ed = d.entry_detections || [];
+      document.getElementById('entry-dets').textContent =
+        ed.length ? ed.map(x => `${x.name.replace(/_/g,' ')} [${x.state}]`).join('  ·  ') : 'No faces detected';
+
+      // Exit detections
+      const xd = d.exit_detections || [];
+      document.getElementById('exit-dets').textContent =
+        xd.length ? xd.map(x => `${x.name.replace(/_/g,' ')} [${x.state}]`).join('  ·  ') : 'No faces detected';
+
+      // Events
+      const el = document.getElementById('live-events');
+      if (d.recent_events && d.recent_events.length) {
+        el.innerHTML = d.recent_events.slice(0,8).map(ev => `
+          <div class="event-item">
+            <div class="event-dot ${ev.status==='IN'?'in':'out'}"></div>
+            <div class="event-name">${ev.name.replace(/_/g,' ')}</div>
+            <span class="badge ${ev.status==='IN'?'badge-in':'badge-out'}">${ev.status}</span>
+            <div style="font-size:11px;color:var(--text-dim)">${ev.camera}</div>
+            <div class="event-time">${ev.time}</div>
+          </div>`).join('');
+      }
+    }).catch(() => {});
+}, 2000);
+</script>
+{% endblock %}
